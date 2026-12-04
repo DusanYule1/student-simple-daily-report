@@ -5,10 +5,12 @@ import ReportSections from './ReportSections';
 import { getStudentReportRange } from '../services/api';
 
 const isoDate = (date) => date.toISOString().slice(0, 10);
-const monthsAgo = (months) => {
-  const date = new Date();
-  date.setMonth(date.getMonth() - months);
-  return isoDate(date);
+// 与详情页热力图窗口一致：上月 1 日 → 今日
+const firstOfPrevMonth = () => {
+  const now = new Date();
+  const year = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+  const month = now.getMonth() === 0 ? 12 : now.getMonth();
+  return `${year}-${String(month).padStart(2, '0')}-01`;
 };
 
 const labels = {
@@ -21,7 +23,7 @@ const labels = {
 function PersonTimeline() {
   const { studentId } = useParams();
   const navigate = useNavigate();
-  const [startDate, setStartDate] = useState(monthsAgo(3));
+  const [startDate, setStartDate] = useState(firstOfPrevMonth());
   const [endDate, setEndDate] = useState(isoDate(new Date()));
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
