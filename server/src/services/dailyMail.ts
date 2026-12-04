@@ -91,6 +91,35 @@ const evaluationColors: Record<keyof typeof labels, string> = {
 
 const renderText = (value: unknown): string => renderMailMarkdown(value);
 
+// 「无」或空白视为未填写：该段（含标题）整体不进邮件；
+// 三段全部未填写时用灰色占位文案，避免学生块只剩姓名和自评。
+const isUnfilled = (value: unknown): boolean => {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return !text || text === '无';
+};
+
+const sectionLabels = ['今日总结', '明日计划', '其他说明'] as const;
+const sectionFields = ['today_summary', 'tomorrow_plan', 'other_notes'] as const;
+
+export const renderReportBody = (report: {
+  today_summary?: unknown;
+  tomorrow_plan?: unknown;
+  other_notes?: unknown;
+}): string => {
+  const sections = sectionLabels
+    .map((label, index) => {
+      const value = report[sectionFields[index]];
+      return isUnfilled(value)
+        ? null
+        : `<strong>${label}</strong><br>${renderText(value)}`;
+    })
+    .filter((section): section is string => section !== null);
+  if (sections.length) {
+    return sections.join('<br>');
+  }
+  return '<span style="color:#94a3b8;">（当日未填写具体内容）</span>';
+};
+
 // "未提交名单"的间隔口径：距最近一次提交空了几个自然日，不设窗口上限。
 // 只有从未提交过（零记录）的学生返回 null，不进名单。
 // 管理员可将单个学生设为 missing_report_exempt（暂停统计），同样不进名单；
@@ -211,9 +240,7 @@ export const sendDailyReportMail = async (reportDate: string) => {
       return `<li style="background-color:${color}; padding:12px 16px; border-radius:6px; margin-bottom:16px;">
         <strong>${escapeHtml(student.name)} (${escapeHtml(student.username)})</strong>
         · ${escapeHtml(labels[evaluation])}<br>
-        <strong>今日总结</strong><br>${renderText(report.today_summary)}<br>
-        <strong>明日计划</strong><br>${renderText(report.tomorrow_plan)}<br>
-        <strong>其他说明</strong><br>${renderText(report.other_notes)}
+        ${renderReportBody(report)}
       </li>`;
     }).join('');
     const boardUrl = process.env.MAIL_BOARD_URL?.trim();

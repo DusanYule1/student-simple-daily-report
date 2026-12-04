@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import * as nodeTest from 'node:test';
 import { renderMailMarkdown } from '../src/services/mailMarkdown';
+import { renderReportBody } from '../src/services/dailyMail';
 
 const { test } = nodeTest;
 
@@ -49,4 +50,56 @@ test('empty and undefined values fall back to 无', () => {
   assert.equal(renderMailMarkdown(null), '无');
   assert.equal(renderMailMarkdown(''), '无');
   assert.equal(renderMailMarkdown('无'), '无');
+});
+
+test('report body keeps sections with real content', () => {
+  const html = renderReportBody({
+    today_summary: '完成登录模块',
+    tomorrow_plan: '继续调试',
+    other_notes: '需要讨论接口设计',
+  });
+  assert.ok(html.includes('<strong>今日总结</strong><br>完成登录模块'));
+  assert.ok(html.includes('<strong>明日计划</strong><br>继续调试'));
+  assert.ok(html.includes('<strong>其他说明</strong><br>需要讨论接口设计'));
+});
+
+test('report body skips sections filled with 无 or blank', () => {
+  const html = renderReportBody({
+    today_summary: '完成登录模块',
+    tomorrow_plan: '无',
+    other_notes: '   ',
+  });
+  assert.ok(html.includes('<strong>今日总结</strong><br>完成登录模块'));
+  assert.ok(!html.includes('明日计划'));
+  assert.ok(!html.includes('其他说明'));
+  assert.ok(!html.includes('（当日未填写具体内容）'));
+});
+
+test('report body skips blank-looking none values with surrounding spaces', () => {
+  const html = renderReportBody({
+    today_summary: '无',
+    tomorrow_plan: ' 无 ',
+    other_notes: '\n无\n',
+  });
+  assert.equal(html, '<span style="color:#94a3b8;">（当日未填写具体内容）</span>');
+});
+
+test('fully unfilled report body renders gray placeholder', () => {
+  const html = renderReportBody({
+    today_summary: '',
+    tomorrow_plan: null,
+    other_notes: undefined,
+  });
+  assert.equal(html, '<span style="color:#94a3b8;">（当日未填写具体内容）</span>');
+});
+
+test('non-string values are treated as unfilled without crashing', () => {
+  const html = renderReportBody({
+    today_summary: 42,
+    tomorrow_plan: ['a'],
+    other_notes: '正常内容',
+  });
+  assert.ok(html.includes('<strong>其他说明</strong><br>正常内容'));
+  assert.ok(!html.includes('今日总结'));
+  assert.ok(!html.includes('明日计划'));
 });
