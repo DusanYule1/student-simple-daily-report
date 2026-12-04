@@ -220,6 +220,27 @@ paths:
           $ref: '#/components/responses/AuthRequired'
         '404':
           $ref: '#/components/responses/NotFound'
+  /students/{student_id}/reports/first:
+    get:
+      tags: [Reports]
+      summary: 获取单个学生最早一次提交日期
+      operationId: getStudentFirstReportDate
+      security:
+        - studentCookie: []
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: 最早提交日期（从未提交时为 null）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentFirstReportDateResponse'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /students/{student_id}/reports/{report_date}:
     get:
       tags: [Reports]
@@ -1093,6 +1114,19 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/DailyReport'
+    StudentFirstReportDateResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessBase'
+        - type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: object
+              required: [first_report_date]
+              properties:
+                first_report_date:
+                  type: [string, 'null']
+                  format: date
     UpsertReportRequest:
       type: object
       additionalProperties: false

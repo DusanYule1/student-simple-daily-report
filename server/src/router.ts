@@ -10,6 +10,7 @@ import {
 import {
   getStudentReportByDate,
   getOwnReportByDate,
+  getStudentFirstReportDate,
   getTodayReport,
   listStudentReports,
   upsertTodayReport,
@@ -130,6 +131,10 @@ export const route = async (request: Request): Promise<Response> => {
       return await retryNotificationRun(request, id, retryMatch[1]);
     }
 
+    const reportFirstMatch = path.match(/^\/students\/([^/]+)\/reports\/first$/);
+    if (reportFirstMatch && method === 'GET') {
+      return await getStudentFirstReportDate(request, id, reportFirstMatch[1]);
+    }
     const reportMatch = path.match(
       /^\/students\/([^/]+)\/reports\/(\d{4}-\d{2}-\d{2})$/,
     );

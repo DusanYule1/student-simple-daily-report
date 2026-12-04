@@ -197,6 +197,35 @@ export const getStudentReportByDate = async (
   return json(serializeReport(data), id);
 };
 
+// 详情页"展示全部"用：该学生最早一次提交日期（只读，无需鉴权以外的权限）。
+export const getStudentFirstReportDate = async (
+  request: Request,
+  id: string,
+  studentId: string,
+): Promise<Response> => {
+  await authenticateViewer(request);
+
+  const { data: student, error: studentError } = await getDb()
+    .from('students')
+    .select('id, name')
+    .eq('id', studentId)
+    .eq('status', 'active')
+    .maybeSingle();
+  if (studentError) throw studentError;
+  if (!student) throw notFound('学生不存在');
+
+  const { data, error } = await getDb().from('daily_reports')
+    .select('report_date')
+    .eq('student_id', studentId)
+    .order('report_date', { ascending: true })
+    .limit(1);
+  if (error) throw error;
+
+  return json({
+    first_report_date: data?.[0]?.report_date ?? null,
+  }, id);
+};
+
 export const listStudentReports = async (
   request: Request,
   id: string,
@@ -217,7 +246,8 @@ export const listStudentReports = async (
     (new Date(`${endDate}T00:00:00Z`).getTime() -
       new Date(`${startDate}T00:00:00Z`).getTime()) / 86_400_000,
   ) + 1;
-  if (rangeDays > 366) throw badRequest('单次查询不能超过 366 天');
+  // "展示全部"可能覆盖完整历史，上限放宽到两年（仍防无界查询）。
+  if (rangeDays > 731) throw badRequest('单次查询不能超过 731 天');
 
   const page = positiveIntegerParam(url.searchParams, 'page', 1, 1_000_000);
   const pageSize = positiveIntegerParam(url.searchParams, 'page_size', 31, 100);

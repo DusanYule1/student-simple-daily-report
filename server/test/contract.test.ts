@@ -34,7 +34,7 @@ const concretePath = (path: string) => path
 
 test('every documented OpenAPI operation is recognized by the router', async () => {
   const operations = openApiOperations();
-  assert.equal(operations.length, 26);
+  assert.equal(operations.length, 27);
 
   for (const operation of operations) {
     const response = await route(new Request(

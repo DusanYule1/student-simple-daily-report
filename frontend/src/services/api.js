@@ -34,6 +34,9 @@ export const submitProgress = (data) =>
 export const getStudentReportRange = (studentId, params) =>
   api.get(`/students/${studentId}/reports`, { params });
 
+export const getStudentFirstReportDate = (studentId) =>
+  api.get(`/students/${studentId}/reports/first`);
+
 // ---------------------------------------------------------------------------
 // Admin auth: Supabase Auth in production, local /admin/session in local mode.
 // ---------------------------------------------------------------------------
