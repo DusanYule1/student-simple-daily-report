@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ReportSections from './ReportSections';
+import { buildSearchIndex, filterStudents } from '../services/pinyinSearch';
 import {
   getMonthlyBoard,
   getProgressByDate,
@@ -41,16 +42,16 @@ const emptyForm = {
 const BOARD_CACHE_PREFIX = 'student-daily-report:board:';
 const BOARD_CACHE_TTL_MS = 60_000;
 
-const boardCacheKey = (month, query) =>
-  `${BOARD_CACHE_PREFIX}${month}:${query.trim().toLocaleLowerCase()}`;
+// 缓存按月份一份：搜索完全在前端做（含拼音），不再按关键词分缓存。
+const boardCacheKey = (month) => `${BOARD_CACHE_PREFIX}${month}:all`;
 
-const readBoardCache = (month, query) => {
+const readBoardCache = (month) => {
   try {
-    const raw = sessionStorage.getItem(boardCacheKey(month, query));
+    const raw = sessionStorage.getItem(boardCacheKey(month));
     if (!raw) return null;
     const cached = JSON.parse(raw);
     if (Date.now() - cached.savedAt > BOARD_CACHE_TTL_MS) {
-      sessionStorage.removeItem(boardCacheKey(month, query));
+      sessionStorage.removeItem(boardCacheKey(month));
       return null;
     }
     return cached.students;
@@ -59,9 +60,9 @@ const readBoardCache = (month, query) => {
   }
 };
 
-const writeBoardCache = (month, query, students) => {
+const writeBoardCache = (month, students) => {
   try {
-    sessionStorage.setItem(boardCacheKey(month, query), JSON.stringify({
+    sessionStorage.setItem(boardCacheKey(month), JSON.stringify({
       savedAt: Date.now(),
       students,
     }));
@@ -85,7 +86,6 @@ function Dashboard() {
   const [month, setMonth] = useState(currentMonth);
   const [board, setBoard] = useState([]);
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [activeTab, setActiveTab] = useState('board');
   const [form, setForm] = useState(emptyForm);
   const [detail, setDetail] = useState(null);
@@ -110,14 +110,15 @@ function Dashboard() {
       .catch(() => navigate('/', { replace: true }));
   }, [navigate]);
 
-  useEffect(() => {
-    const timeout = setTimeout(() => setDebouncedQuery(query), 300);
-    return () => clearTimeout(timeout);
-  }, [query]);
+  // 搜索（汉字/全拼/首字母缩写）在前端即时完成，无需防抖。
+  const visibleBoard = useMemo(() => {
+    const indexed = buildSearchIndex(board);
+    return filterStudents(indexed, query);
+  }, [board, query]);
 
   const loadBoard = useCallback(async ({ force = false } = {}) => {
     const requestId = ++boardRequestId.current;
-    const cached = force ? null : readBoardCache(month, debouncedQuery);
+    const cached = force ? null : readBoardCache(month);
     if (cached) {
       setBoard(cached);
       setLoading(false);
@@ -125,10 +126,11 @@ function Dashboard() {
       setLoading(true);
     }
     try {
-      const { data } = await getMonthlyBoard(month, debouncedQuery);
+      // 始终拉全量看板，搜索（含拼音）在前端过滤。
+      const { data } = await getMonthlyBoard(month);
       if (requestId !== boardRequestId.current) return;
       setBoard(data.data.students);
-      writeBoardCache(month, debouncedQuery, data.data.students);
+      writeBoardCache(month, data.data.students);
     } catch (error) {
       if (requestId !== boardRequestId.current) return;
       if (error.response?.status === 401) {
@@ -139,7 +141,7 @@ function Dashboard() {
     } finally {
       if (requestId === boardRequestId.current) setLoading(false);
     }
-  }, [month, debouncedQuery, navigate]);
+  }, [month, navigate]);
 
   useEffect(() => {
     if (session) loadBoard();
@@ -268,7 +270,7 @@ function Dashboard() {
               className="input board-search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="搜索学生姓名"
+              placeholder="搜索学生姓名 / 拼音 / 缩写"
             />
           </div>
 
@@ -287,7 +289,7 @@ function Dashboard() {
           ) : (
             <div className="activity-board-scroll">
               <div className="activity-card-list">
-                {!!board.length && (
+                {!!visibleBoard.length && (
                   <div
                     className="activity-table-header"
                     style={{ '--activity-days': monthDays.length }}
@@ -301,7 +303,7 @@ function Dashboard() {
                     </div>
                   </div>
                 )}
-                {board.map((item) => (
+                {visibleBoard.map((item) => (
                   <MonthActivityCalendar
                     key={item.student.id}
                     student={item.student}
@@ -309,7 +311,7 @@ function Dashboard() {
                     onDayClick={(activity) => handleDayClick(item.student, activity)}
                   />
                 ))}
-                {!board.length && <p className="text-muted">没有匹配的学生。</p>}
+                {!visibleBoard.length && <p className="text-muted">没有匹配的学生。</p>}
               </div>
             </div>
           )}
