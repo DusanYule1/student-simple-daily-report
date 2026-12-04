@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import ContributionHeatmap from './ContributionHeatmap';
+import ReportSections from './ReportSections';
 import { getStudentReportRange } from '../services/api';
 
 const isoDate = (date) => date.toISOString().slice(0, 10);
@@ -91,12 +92,7 @@ function PersonTimeline() {
                   {labels[report.self_evaluation]}
                 </span>
               </header>
-              <h3>今日总结</h3>
-              <p className="pre-wrap">{report.today_summary || '无'}</p>
-              <h3>明日计划</h3>
-              <p className="pre-wrap">{report.tomorrow_plan || '无'}</p>
-              <h3>其他说明</h3>
-              <p className="pre-wrap">{report.other_notes || '无'}</p>
+              <ReportSections report={report} />
             </article>
           ))}
           {!loading && !data?.reports?.length && <p className="text-muted">该时间段暂无日报。</p>}

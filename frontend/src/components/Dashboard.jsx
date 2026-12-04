@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import ReportSections from './ReportSections';
 import {
   getMonthlyBoard,
   getProgressByDate,
@@ -394,12 +395,7 @@ function Dashboard() {
             <p><strong>自我评价：</strong>{
               evaluationOptions.find((item) => item.value === detail.self_evaluation)?.label
             }</p>
-            <h3>今日总结</h3>
-            <p className="pre-wrap">{detail.today_summary || '无'}</p>
-            <h3>明日计划</h3>
-            <p className="pre-wrap">{detail.tomorrow_plan || '无'}</p>
-            <h3>其他说明</h3>
-            <p className="pre-wrap">{detail.other_notes || '无'}</p>
+            <ReportSections report={detail} />
           </article>
         </div>
       )}
