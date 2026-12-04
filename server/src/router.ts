@@ -36,6 +36,11 @@ import {
 import { listAdminAuditLogs } from './routes/adminAudit';
 import { loginLocalAdmin } from './routes/localAdmin';
 import {
+  getStudentTheme,
+  getStudentThemeForViewer,
+  updateStudentTheme,
+} from './routes/personalTheme';
+import {
   getStudentNotificationPrefs,
   previewFillReminder,
   runFillReminder,
@@ -73,6 +78,12 @@ export const route = async (request: Request): Promise<Response> => {
     }
     if (path === '/student/password' && method === 'PUT') {
       return await updateStudentPassword(request);
+    }
+    if (path === '/student/theme' && method === 'GET') {
+      return await getStudentTheme(request, id);
+    }
+    if (path === '/student/theme' && method === 'PUT') {
+      return await updateStudentTheme(request, id);
     }
     if (path === '/student/notification-prefs' && method === 'GET') {
       return await getStudentNotificationPrefs(request, id);
@@ -156,6 +167,10 @@ export const route = async (request: Request): Promise<Response> => {
     const reportFirstMatch = path.match(/^\/students\/([^/]+)\/reports\/first$/);
     if (reportFirstMatch && method === 'GET') {
       return await getStudentFirstReportDate(request, id, reportFirstMatch[1]);
+    }
+    const themeMatch = path.match(/^\/students\/([^/]+)\/theme$/);
+    if (themeMatch && method === 'GET') {
+      return await getStudentThemeForViewer(request, id, themeMatch[1]);
     }
     const reportMatch = path.match(
       /^\/students\/([^/]+)\/reports\/(\d{4}-\d{2}-\d{2})$/,

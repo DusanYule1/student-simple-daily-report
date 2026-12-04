@@ -25,6 +25,14 @@ export const getNotificationPrefs = () => api.get('/student/notification-prefs')
 export const updateNotificationPrefs = (fillReminderEnabled) =>
   api.put('/student/notification-prefs', { fill_reminder_enabled: fillReminderEnabled });
 
+export const getStudentTheme = () => api.get('/student/theme');
+
+export const getStudentThemeById = (studentId) =>
+  api.get(`/students/${studentId}/theme`);
+
+export const updateStudentTheme = (html, cardOpacity) =>
+  api.put('/student/theme', { html, card_opacity: cardOpacity });
+
 export const getMonthlyBoard = (month, query = '') =>
   api.get('/board/monthly', { params: { month, q: query || undefined } });
 

@@ -448,6 +448,71 @@ thead th {
 .timeline-filters .btn { align-self: end; min-height: 40px; }
 .timeline-sort-btn { min-width: 108px; }
 .timeline-notice { margin: var(--space-2) 0 0; font-size: 13px; }
+/* 页面背景层：个人自定义 HTML 沙箱铺底（负层级=所有内容之下、默认渐变之上）*/
+.timeline-page .section,
+.timeline-page .card {
+  /* 卡片白底不透明度：由该生 personal_card_opacity 驱动，null 回落 94%；
+     透明度变化平滑过渡 */
+  background: rgba(255, 255, 255, var(--personal-card-alpha, .94));
+  transition: background-color .3s ease;
+}
+.personal-theme-bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+  z-index: -1;
+  /* 主题延迟加载后的淡入 */
+  animation: themeFadeIn .35s ease;
+}
+@keyframes themeFadeIn { from { opacity: 0; } to { opacity: 1; } }
+.theme-editor-textarea {
+  height: auto;
+  min-height: 140px;
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.theme-editor-modal {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.theme-hint summary { cursor: pointer; font-size: 13px; color: var(--color-primary); }
+.theme-hint ul { margin: 8px 0; padding-left: 18px; display: grid; gap: 4px; }
+.theme-hint { font-size: 13px; line-height: 1.7; }
+.theme-opacity-row {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  margin-bottom: var(--space-2);
+}
+.theme-opacity-row input[type="range"] { width: 100%; accent-color: var(--color-primary); }
+.theme-hint-code {
+  margin: 0 0 var(--space-2);
+  padding: 10px 12px;
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-family: monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  max-height: 170px;
+  overflow-x: auto;
+  overflow-y: auto;
+  white-space: pre;
+}
+.theme-editor-actions { display: flex; gap: var(--space-2); justify-content: flex-end; margin-top: var(--space-2); }
+.theme-preview-frame {
+  width: 100%;
+  height: 170px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  margin-top: var(--space-2);
+}
 .back-to-top {
   position: fixed;
   right: 24px;

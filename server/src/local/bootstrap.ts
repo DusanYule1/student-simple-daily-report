@@ -91,6 +91,12 @@ export const ensureLocalDatabase = async (): Promise<void> => {
     if (!columns.some((column) => column.name === 'fill_reminder_enabled')) {
       database.exec('alter table students add column fill_reminder_enabled integer not null default 0');
     }
+    if (!columns.some((column) => column.name === 'personal_html')) {
+      database.exec('alter table students add column personal_html text');
+    }
+    if (!columns.some((column) => column.name === 'personal_card_opacity')) {
+      database.exec('alter table students add column personal_card_opacity integer');
+    }
   }
   if (tableExists('notification_runs')) {
     const columns = database.prepare('pragma table_info(notification_runs)')

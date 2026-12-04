@@ -285,6 +285,76 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/AuthRequired'
+  /students/{student_id}/theme:
+    get:
+      tags: [Reports]
+      summary: 获取指定学生的展示页主题（延迟加载，查看者视角）
+      operationId: getStudentThemeForViewer
+      security:
+        - studentCookie: []
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: 该生的自定义背景与卡片透明度
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalThemeResponse'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /student/theme:
+    get:
+      tags: [Reports]
+      summary: 获取当前学生的个人展示页背景
+      operationId: getStudentTheme
+      security:
+        - studentCookie: []
+      responses:
+        '200':
+          description: 自定义背景（未设置时 html 为 null）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalThemeResponse'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+    put:
+      tags: [Reports]
+      summary: 保存当前学生的个人展示页背景（null 恢复默认）
+      operationId: updateStudentTheme
+      security:
+        - studentCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [html, card_opacity]
+              properties:
+                html:
+                  type: [string, 'null']
+                  maxLength: 100000
+                card_opacity:
+                  type: [integer, 'null']
+                  minimum: 30
+                  maximum: 100
+      responses:
+        '200':
+          description: 保存后的背景
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalThemeResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
   /admin/fill-reminder/run:
     post:
       tags: [Admin]
@@ -1272,6 +1342,22 @@ components:
                   type: boolean
                 email:
                   type: [string, 'null']
+    PersonalThemeResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessBase'
+        - type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: object
+              required: [html]
+              properties:
+                html:
+                  type: [string, 'null']
+                card_opacity:
+                  type: [integer, 'null']
+                  minimum: 30
+                  maximum: 100
     UpsertReportRequest:
       type: object
       additionalProperties: false
