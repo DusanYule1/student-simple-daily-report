@@ -6,8 +6,10 @@ import {
   listAdminStudents,
   listAdminAuditLogs,
   listNotificationRuns,
+  previewFillReminder,
   resetAdminStudentPassword,
   retryNotificationRun,
+  sendFillReminder,
   updateAdminStudent,
 } from '../services/api';
 import { isAdminLocalMode, localAdminLogout, supabase } from '../services/supabaseLocal';
@@ -26,6 +28,13 @@ export default function AdminDashboard() {
   const [studentForm, setStudentForm] = useState({
     name: '', username: '', email: '', temporary_password: '', status: 'active',
   });
+  const [reminderDate, setReminderDate] = useState(
+    () => new Date().toISOString().slice(0, 10),
+  );
+  const [reminderStudentId, setReminderStudentId] = useState('');
+  const [reminderPreview, setReminderPreview] = useState(null);
+  const [reminderBusy, setReminderBusy] = useState(false);
+  const [reminderMessage, setReminderMessage] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -109,6 +118,45 @@ export default function AdminDashboard() {
     catch (requestError) { setError(messageOf(requestError)); }
   };
 
+  // 填写提醒：定向预览/发送（与每晚 23:00 的自动提醒同一邮件内容）
+  const handleReminderPreview = async () => {
+    if (!reminderStudentId) {
+      setReminderMessage('请先选择学生');
+      return;
+    }
+    setReminderBusy(true);
+    setReminderMessage('');
+    try {
+      const { data } = await previewFillReminder(reminderStudentId, reminderDate);
+      setReminderPreview(data.data);
+    } catch (requestError) {
+      setReminderMessage(messageOf(requestError));
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
+  const handleReminderSend = async () => {
+    if (!reminderStudentId) {
+      setReminderMessage('请先选择学生');
+      return;
+    }
+    const student = students.find((item) => item.id === reminderStudentId);
+    if (!window.confirm(
+      `确定向 ${student?.name || '该学生'} 发送 ${reminderDate} 的填写提醒？`,
+    )) return;
+    setReminderBusy(true);
+    setReminderMessage('');
+    try {
+      const { data } = await sendFillReminder(reminderStudentId, reminderDate);
+      setReminderMessage(`已发送至 ${data.data.email}（${data.data.report_date}）`);
+    } catch (requestError) {
+      setReminderMessage(messageOf(requestError));
+    } finally {
+      setReminderBusy(false);
+    }
+  };
+
   return (
     <main className="admin-shell">
       <header className="admin-header">
@@ -151,6 +199,45 @@ export default function AdminDashboard() {
       </section>
 
       <section className="panel admin-section">
+        <div className="section-heading">
+          <h2>填写提醒</h2>
+          <span className="muted">每天 23:00 自动提醒"已订阅且未填写"的学生；此处可定向预览或发送同一封邮件</span>
+        </div>
+        <div className="inline-form">
+          <label>
+            日期
+            <input
+              type="date"
+              value={reminderDate}
+              onChange={(event) => setReminderDate(event.target.value)}
+            />
+          </label>
+          <label>
+            学生
+            <select
+              value={reminderStudentId}
+              onChange={(event) => setReminderStudentId(event.target.value)}
+            >
+              <option value="">选择学生…</option>
+              {students.map((student) => (
+                <option key={student.id} value={student.id}>
+                  {student.name}（{student.username}）
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn btn--ghost" onClick={handleReminderPreview} disabled={reminderBusy}>
+            预览邮件
+          </button>
+          <button className="btn btn--primary" onClick={handleReminderSend} disabled={reminderBusy}>
+            发送提醒
+          </button>
+        </div>
+        {reminderMessage && <p className="muted">{reminderMessage}</p>}
+        <p className="muted">手动发送不受学生订阅开关限制；学生未配置邮箱时会提示。</p>
+      </section>
+
+      <section className="panel admin-section">
         <div className="section-heading"><h2>邮件发送记录</h2><button className="btn btn--ghost" onClick={retry}>手动补发</button></div>
         <div className="table-scroll"><table><thead><tr><th>日期</th><th>状态</th><th>次数</th><th>收件人</th><th>完成时间</th><th>错误</th></tr></thead>
           <tbody>{runs.map((run) => <tr key={run.id}><td>{run.report_date}</td><td>{run.status}</td>
@@ -169,6 +256,27 @@ export default function AdminDashboard() {
             <td><code>{JSON.stringify(log.change_summary)}</code></td>
           </tr>)}</tbody></table></div>
       </section>
+
+      {reminderPreview && (
+        <div className="modalOverlay" onClick={() => setReminderPreview(null)}>
+          <div
+            className="modalContent reminder-preview-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="modalClose"
+              onClick={() => setReminderPreview(null)}
+              aria-label="关闭"
+            >×</button>
+            <h3>{reminderPreview.subject}</h3>
+            <iframe
+              className="reminder-preview-frame"
+              title="提醒邮件预览"
+              srcDoc={reminderPreview.html}
+            />
+          </div>
+        </div>
+      )}
     </main>
   );
 }

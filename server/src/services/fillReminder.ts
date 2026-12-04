@@ -2,10 +2,12 @@
 // 只提醒「已订阅 + 已配置邮箱 + 当天未提交日报」的启用学生；
 // 已提交、未订阅、无邮箱的学生不打扰。
 import { getDb } from '../db';
-import { ApiError } from '../errors';
+import { ApiError, badRequest, notFound } from '../errors';
 import { deliverMail } from './dailyMail';
 
 const KIND = 'fill_reminder';
+
+const reminderSubject = (reportDate: string): string => `⏰ ${reportDate} 日报填写提醒`;
 
 const escapeHtml = (value: unknown): string =>
   String(value ?? '')
@@ -15,7 +17,7 @@ const escapeHtml = (value: unknown): string =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#039;');
 
-const buildReminderHtml = (reportDate: string): string => {
+export const buildReminderHtml = (reportDate: string): string => {
   const boardUrl = process.env.MAIL_BOARD_URL?.trim();
   const boardLink = boardUrl
     ? `<p><a href="${escapeHtml(boardUrl)}" rel="noopener noreferrer">点击这里填写今日日报</a>。</p>`
@@ -77,7 +79,7 @@ export const sendFillReminderMail = async (reportDate: string) => {
     if (missing.length) {
       await deliverMail(
         missing.map((student: any) => student.email),
-        `⏰ ${reportDate} 日报填写提醒`,
+        reminderSubject(reportDate),
         buildReminderHtml(reportDate),
         reportDate,
         KIND,
@@ -103,4 +105,35 @@ export const sendFillReminderMail = async (reportDate: string) => {
     }).eq('id', run.id);
     throw error;
   }
+};
+
+// 管理端"预览"：不发送，只返回邮件标题和正文（与定时提醒同一渲染）。
+export const buildReminderPreview = (reportDate: string) => ({
+  subject: reminderSubject(reportDate),
+  html: buildReminderHtml(reportDate),
+});
+
+// 管理端"定向发送"：发给指定学生本人；不受订阅开关限制，但必须有邮箱。
+export const sendFillReminderToStudent = async (
+  studentId: string,
+  reportDate: string,
+): Promise<{ email: string }> => {
+  const db = getDb();
+  const { data: student, error } = await db
+    .from('students')
+    .select('id, name, username, email, status')
+    .eq('id', studentId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!student || student.status !== 'active') throw notFound('学生不存在或未启用');
+  const email = typeof student.email === 'string' ? student.email.trim() : '';
+  if (!email) throw badRequest('该学生尚未配置邮箱');
+  await deliverMail(
+    [email],
+    reminderSubject(reportDate),
+    buildReminderHtml(reportDate),
+    reportDate,
+    KIND,
+  );
+  return { email };
 };

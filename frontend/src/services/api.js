@@ -122,5 +122,15 @@ export const listNotificationRuns = () =>
   adminApi.get('/admin/notification-runs', { params: { page_size: 30 } });
 export const retryNotificationRun = (date, reason) =>
   adminApi.post(`/admin/notification-runs/${date}/retry`, { reason });
+export const previewFillReminder = (studentId, date) =>
+  adminApi.post('/admin/fill-reminder/preview', {
+    student_id: studentId,
+    date: date || undefined,
+  });
+export const sendFillReminder = (studentId, date) =>
+  adminApi.post('/admin/fill-reminder/send', {
+    student_id: studentId,
+    date: date || undefined,
+  });
 export const listAdminAuditLogs = () =>
   adminApi.get('/admin/audit-logs', { params: { page_size: 30 } });

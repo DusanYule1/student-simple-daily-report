@@ -2,11 +2,15 @@
 // 提醒只在每晚 23:00 对「已订阅 + 有邮箱 + 当天未交日报」的学生发送。
 import { z } from 'zod';
 import { getDb } from '../db';
-import { badRequest } from '../errors';
+import { badRequest, notFound } from '../errors';
 import { json, parseJson } from '../http';
 import { authenticateStudent } from '../security/session';
 import { authenticateAdmin } from '../security/admin';
-import { sendFillReminderMail } from '../services/fillReminder';
+import {
+  buildReminderPreview,
+  sendFillReminderMail,
+  sendFillReminderToStudent,
+} from '../services/fillReminder';
 import { businessDate } from '../time';
 
 const prefsSchema = z.object({
@@ -78,4 +82,42 @@ export const runFillReminder = async (
   const reportDate = parsed.data?.date || businessDate();
   const run = await sendFillReminderMail(reportDate);
   return json(run, id, 202);
+};
+
+const reminderTargetSchema = z.object({
+  student_id: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+const reminderTarget = async (request: Request) => {
+  const parsed = reminderTargetSchema.strict().safeParse(await parseJson(request));
+  if (!parsed.success) throw badRequest('学生或日期格式不正确');
+  return { studentId: parsed.data.student_id, reportDate: parsed.data.date || businessDate() };
+};
+
+// 预览：不发送，返回邮件标题和正文（与定时提醒同一渲染，供样式检查）。
+export const previewFillReminder = async (
+  request: Request,
+  id: string,
+): Promise<Response> => {
+  await authenticateAdmin(request);
+  const { reportDate } = await reminderTarget(request);
+  return json(buildReminderPreview(reportDate), id);
+};
+
+// 定向发送：把同一封提醒发给指定学生本人（不受订阅开关限制），写审计日志。
+export const sendFillReminderAdmin = async (
+  request: Request,
+  id: string,
+): Promise<Response> => {
+  const admin = await authenticateAdmin(request);
+  const { studentId, reportDate } = await reminderTarget(request);
+  const { email } = await sendFillReminderToStudent(studentId, reportDate);
+  const { error } = await getDb().from('admin_audit_logs').insert({
+    actor_id: admin.id,
+    action: 'fill_reminder.send',
+    change_summary: { student_id: studentId, report_date: reportDate, email },
+  });
+  if (error) throw error;
+  return json({ email, report_date: reportDate }, id, 202);
 };

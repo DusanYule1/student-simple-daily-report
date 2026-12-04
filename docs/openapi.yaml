@@ -314,6 +314,64 @@ paths:
           $ref: '#/components/responses/AuthRequired'
         '409':
           $ref: '#/components/responses/ValidationError'
+  /admin/fill-reminder/preview:
+    post:
+      tags: [Admin]
+      summary: 预览填写提醒邮件（不发送）
+      operationId: previewFillReminder
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [student_id]
+              properties:
+                student_id:
+                  type: string
+                date:
+                  type: string
+                  format: date
+      responses:
+        '200':
+          description: 邮件标题与正文
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/fill-reminder/send:
+    post:
+      tags: [Admin]
+      summary: 定向发送填写提醒给指定学生
+      operationId: sendFillReminderAdmin
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [student_id]
+              properties:
+                student_id:
+                  type: string
+                date:
+                  type: string
+                  format: date
+      responses:
+        '202':
+          description: 发送结果
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /students/{student_id}/reports/{report_date}:
     get:
       tags: [Reports]

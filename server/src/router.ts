@@ -37,7 +37,9 @@ import { listAdminAuditLogs } from './routes/adminAudit';
 import { loginLocalAdmin } from './routes/localAdmin';
 import {
   getStudentNotificationPrefs,
+  previewFillReminder,
   runFillReminder,
+  sendFillReminderAdmin,
   updateStudentNotificationPrefs,
 } from './routes/notificationPrefs';
 import { assertProductionSupabaseConfig, isLocalMode } from './local/bootstrap';
@@ -113,6 +115,12 @@ export const route = async (request: Request): Promise<Response> => {
     }
     if (path === '/admin/fill-reminder/run' && method === 'POST') {
       return await runFillReminder(request, id);
+    }
+    if (path === '/admin/fill-reminder/preview' && method === 'POST') {
+      return await previewFillReminder(request, id);
+    }
+    if (path === '/admin/fill-reminder/send' && method === 'POST') {
+      return await sendFillReminderAdmin(request, id);
     }
 
     const adminStudentMatch = path.match(/^\/admin\/students\/([^/]+)$/);
