@@ -310,6 +310,8 @@ thead th {
   display: grid;
   grid-template-columns: 100px auto;
   align-items: center;
+  /* 给姓名列与色块之间留出空间：色块 hover 放大溢出约 2px，不会伸进姓名列 */
+  column-gap: 10px;
 }
 .activity-table-header {
   padding: 0 8px 4px;
@@ -648,7 +650,13 @@ textarea {
   background: #f8fbff;
 }
 .activity-day:not(:disabled) { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
-.activity-day:not(:disabled):hover { transform: scale(1.22); box-shadow: 0 2px 8px rgba(15, 23, 42, .16); }
+/* 悬停放大时抬到姓名列（sticky z:1）与今日标记（z:1）之上，避免被压住 */
+.activity-day:not(:disabled):hover {
+  transform: scale(1.22);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, .16);
+  position: relative;
+  z-index: 3;
+}
 
 .narrow { width: min(100%, 760px); max-width: 760px; }
 .report-form textarea.input { min-height: 130px; }
