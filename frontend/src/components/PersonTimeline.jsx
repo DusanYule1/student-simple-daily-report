@@ -57,7 +57,6 @@ function PersonTimeline() {
         <div className="timeline-header">
           <div>
             <h1 className="heading">{data?.student?.name || '工作详情'}</h1>
-            <p className="text-muted">查看指定时间段内的全部日报</p>
           </div>
           <div className="timeline-filters">
             <label>

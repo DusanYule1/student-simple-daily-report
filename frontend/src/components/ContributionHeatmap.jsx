@@ -146,15 +146,6 @@ function ContributionHeatmap({ reports }) {
           </div>
         </div>
       </div>
-      <div className="heatmap__legend">
-        <span className="heatmap-legend__item"><span className="heatmap-day evaluation-missing" title="未提交" />未提交</span>
-        <span className="heatmap-legend__item"><span className="heatmap-day heatmap-day--future" title="未来" />未来</span>
-        <span className="heatmap-legend__item"><span className="heatmap-day evaluation-other" title="其他" />其他</span>
-        <span className="heatmap-legend__item"><span className="heatmap-day evaluation-dissatisfied" title="不满意" />不满意</span>
-        <span className="heatmap-legend__item"><span className="heatmap-day evaluation-average" title="一般" />一般</span>
-        <span className="heatmap-legend__item"><span className="heatmap-day evaluation-satisfied" title="满意" />满意</span>
-        <span className="heatmap-legend__hint">颜色表示当天自评</span>
-      </div>
     </section>
   );
 }
