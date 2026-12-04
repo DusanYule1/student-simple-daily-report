@@ -4,10 +4,28 @@
 import { getDb } from '../db';
 import { ApiError, badRequest, notFound } from '../errors';
 import { deliverMail } from './dailyMail';
+import type { AppDbClient } from '../db';
 
 const KIND = 'fill_reminder';
 
 const reminderSubject = (reportDate: string): string => `⏰ ${reportDate} 日报填写提醒`;
+
+// 运行中的锁超过 30 分钟视为残留（正常发送在秒级完成），
+// 自动改为 failed，避免一次网络抖动把该日期的提醒永久锁死。
+const clearStaleRunningLock = async (db: AppDbClient, reportDate: string) => {
+  const cutoff = new Date(Date.now() - 30 * 60_000).toISOString();
+  const { error } = await db.from('notification_runs')
+    .update({
+      status: 'failed',
+      error_summary: '运行超时（残留 running 锁自动清理）',
+      finished_at: new Date().toISOString(),
+    })
+    .eq('kind', KIND)
+    .eq('report_date', reportDate)
+    .eq('status', 'running')
+    .lt('started_at', cutoff);
+  if (error) throw error;
+};
 
 const escapeHtml = (value: unknown): string =>
   String(value ?? '')
@@ -30,6 +48,7 @@ export const buildReminderHtml = (reportDate: string): string => {
 
 export const sendFillReminderMail = async (reportDate: string) => {
   const db = getDb();
+  await clearStaleRunningLock(db, reportDate);
   const { count: attempts, error: attemptsError } = await db
     .from('notification_runs')
     .select('id', { count: 'exact', head: true })
@@ -83,6 +102,8 @@ export const sendFillReminderMail = async (reportDate: string) => {
         buildReminderHtml(reportDate),
         reportDate,
         KIND,
+        // 幂等键按本次运行唯一：不同日期、不同次尝试、手动发送互不吞件
+        `fill-reminder-${run.id}`,
       );
     }
 
@@ -114,6 +135,7 @@ export const buildReminderPreview = (reportDate: string) => ({
 });
 
 // 管理端"定向发送"：发给指定学生本人；不受订阅开关限制，但必须有邮箱。
+// 每次发送记一条 notification_runs：状态/失败原因管理后台可见；幂等键唯一，不会被去重吞件。
 export const sendFillReminderToStudent = async (
   studentId: string,
   reportDate: string,
@@ -128,12 +150,49 @@ export const sendFillReminderToStudent = async (
   if (!student || student.status !== 'active') throw notFound('学生不存在或未启用');
   const email = typeof student.email === 'string' ? student.email.trim() : '';
   if (!email) throw badRequest('该学生尚未配置邮箱');
-  await deliverMail(
-    [email],
-    reminderSubject(reportDate),
-    buildReminderHtml(reportDate),
-    reportDate,
-    KIND,
-  );
-  return { email };
+
+  await clearStaleRunningLock(db, reportDate);
+  const { data: run, error: runError } = await db
+    .from('notification_runs')
+    .insert({
+      report_date: reportDate,
+      kind: KIND,
+      status: 'running',
+      attempt_count: 1,
+      started_at: new Date().toISOString(),
+    })
+    .select('*')
+    .single();
+  if (runError?.code === '23505') {
+    throw new ApiError(409, 'STATE_CONFLICT', '该日期的填写提醒正在发送');
+  }
+  if (runError) throw runError;
+
+  try {
+    await deliverMail(
+      [email],
+      reminderSubject(reportDate),
+      buildReminderHtml(reportDate),
+      reportDate,
+      KIND,
+      `fill-reminder-${run.id}`,
+    );
+    const { error: updateError } = await db.from('notification_runs')
+      .update({
+        status: 'succeeded',
+        recipient_count: 1,
+        finished_at: new Date().toISOString(),
+      })
+      .eq('id', run.id);
+    if (updateError) throw updateError;
+    return { email };
+  } catch (mailError) {
+    const detail = mailError instanceof Error ? mailError.message.slice(0, 500) : 'Unknown error';
+    await db.from('notification_runs').update({
+      status: 'failed',
+      error_summary: detail,
+      finished_at: new Date().toISOString(),
+    }).eq('id', run.id);
+    throw new Error(`提醒发送失败：${detail}`);
+  }
 };

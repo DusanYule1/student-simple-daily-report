@@ -16,6 +16,7 @@ export const deliverMail = async (
   html: string,
   reportDate: string,
   kind: string = 'daily_report',
+  idempotencyBase?: string,
 ): Promise<void> => {
   const channel = resolveMailChannel();
   if (channel === 'smtp') {
@@ -24,7 +25,12 @@ export const deliverMail = async (
     return;
   }
   if (channel === 'resend') {
-    await sendResendBatch(recipients, subject, html, reportDate, kind);
+    await sendResendBatch(
+      recipients,
+      subject,
+      html,
+      idempotencyBase || `daily-report-${kind}-${reportDate}`,
+    );
     return;
   }
   if (channel === 'local-preview') {
@@ -38,8 +44,7 @@ const sendResendBatch = async (
   recipients: string[],
   subject: string,
   html: string,
-  reportDate: string,
-  kind: string = 'daily_report',
+  idempotencyBase: string,
 ): Promise<void> => {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
@@ -59,7 +64,7 @@ const sendResendBatch = async (
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'Idempotency-Key': `daily-report-${kind}-${reportDate}-${batchNumber}`,
+        'Idempotency-Key': `${idempotencyBase}-${batchNumber}`,
       },
       body: JSON.stringify(batch),
     });
