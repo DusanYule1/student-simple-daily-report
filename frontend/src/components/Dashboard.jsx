@@ -4,11 +4,13 @@ import ReportSections from './ReportSections';
 import { buildSearchIndex, filterStudents } from '../services/pinyinSearch';
 import {
   getMonthlyBoard,
+  getNotificationPrefs,
   getProgressByDate,
   getSession,
   getTodayReport,
   logout,
   submitProgress,
+  updateNotificationPrefs,
 } from '../services/api';
 import MonthActivityCalendar from './MonthActivityCalendar';
 
@@ -94,6 +96,9 @@ function Dashboard() {
   const [submitting, setSubmitting] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [message, setMessage] = useState('');
+  const [reminderOn, setReminderOn] = useState(null);
+  const [reminderEmail, setReminderEmail] = useState(true);
+  const [reminderBusy, setReminderBusy] = useState(false);
   const boardRequestId = useRef(0);
   const navigate = useNavigate();
 
@@ -109,6 +114,44 @@ function Dashboard() {
       })
       .catch(() => navigate('/', { replace: true }));
   }, [navigate]);
+
+  // 填写提醒订阅状态（页面进来自取一次，接口失败不打扰主流程）
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    getNotificationPrefs()
+      .then(({ data }) => {
+        if (!active) return;
+        setReminderOn(Boolean(data.data.fill_reminder_enabled));
+        setReminderEmail(Boolean(data.data.email));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session]);
+
+  const handleToggleReminder = async () => {
+    if (reminderBusy) return;
+    if (!reminderEmail) {
+      setMessage('尚未配置邮箱，请联系管理员在后台设置邮箱后再订阅提醒');
+      return;
+    }
+    setReminderBusy(true);
+    setMessage('');
+    try {
+      const next = !reminderOn;
+      const { data } = await updateNotificationPrefs(next);
+      setReminderOn(Boolean(data.data.fill_reminder_enabled));
+      setMessage(next
+        ? '已订阅：每晚 23:00 检查，未填写日报时会发邮件提醒'
+        : '已取消订阅填写提醒');
+    } catch (error) {
+      setMessage(error.response?.data?.error?.message || '提醒订阅操作失败');
+    } finally {
+      setReminderBusy(false);
+    }
+  };
 
   // 搜索（汉字/全拼/首字母缩写）在前端即时完成，无需防抖。
   const visibleBoard = useMemo(() => {
@@ -227,6 +270,18 @@ function Dashboard() {
           {session && <span className="subtle">你好，{session.student.name}</span>}
         </div>
         <div className="navbar-actions">
+          <button
+            type="button"
+            className={`btn btn--ghost bell-btn ${reminderOn ? 'bell-btn--on' : ''}`}
+            onClick={handleToggleReminder}
+            disabled={reminderBusy}
+            aria-pressed={reminderOn === true}
+            title={reminderOn
+              ? '已订阅：每晚 23:00 提醒填写日报（点击取消）'
+              : '订阅填写提醒：每晚 23:00 检查，未填写日报时邮件提醒'}
+          >
+            {reminderOn ? '🔔' : '🔕'}<span className="bell-btn__text">填写提醒</span>
+          </button>
           <button className="btn btn--ghost" onClick={() => navigate('/change-password')}>
             修改密码
           </button>

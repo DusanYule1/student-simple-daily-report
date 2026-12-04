@@ -49,8 +49,9 @@ const writeLocalMailPreview = (
   recipients: string[],
   subject: string,
   html: string,
+  filePrefix = '',
 ): void => {
-  const file = join(previewDir(), `${reportDate}.html`);
+  const file = join(previewDir(), `${filePrefix}${reportDate}.html`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `<!-- ${subject} | 收件人(${recipients.length}): ${recipients.join(', ')} -->\n${html}`);
   console.log(`[local-mail] 邮件预览已写入 ${file}`);

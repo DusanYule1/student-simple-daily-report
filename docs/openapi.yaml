@@ -241,6 +241,79 @@ paths:
           $ref: '#/components/responses/AuthRequired'
         '404':
           $ref: '#/components/responses/NotFound'
+  /student/notification-prefs:
+    get:
+      tags: [Reports]
+      summary: 获取当前学生的填写提醒订阅状态
+      operationId: getStudentNotificationPrefs
+      security:
+        - studentCookie: []
+      responses:
+        '200':
+          description: 提醒订阅状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPrefsResponse'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+    put:
+      tags: [Reports]
+      summary: 更新当前学生的填写提醒订阅开关
+      operationId: updateStudentNotificationPrefs
+      security:
+        - studentCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fill_reminder_enabled]
+              properties:
+                fill_reminder_enabled:
+                  type: boolean
+      responses:
+        '200':
+          description: 更新后的订阅状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPrefsResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+  /admin/fill-reminder/run:
+    post:
+      tags: [Admin]
+      summary: 手动触发一次填写提醒检测（联调/补发）
+      operationId: runFillReminder
+      security:
+        - adminBearer: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                date:
+                  type: string
+                  format: date
+      responses:
+        '202':
+          description: 提醒运行记录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyReportResponse'
+        '401':
+          $ref: '#/components/responses/AuthRequired'
+        '409':
+          $ref: '#/components/responses/ValidationError'
   /students/{student_id}/reports/{report_date}:
     get:
       tags: [Reports]
@@ -1127,6 +1200,20 @@ components:
                 first_report_date:
                   type: [string, 'null']
                   format: date
+    NotificationPrefsResponse:
+      allOf:
+        - $ref: '#/components/schemas/SuccessBase'
+        - type: object
+          required: [data, meta]
+          properties:
+            data:
+              type: object
+              required: [fill_reminder_enabled, email]
+              properties:
+                fill_reminder_enabled:
+                  type: boolean
+                email:
+                  type: [string, 'null']
     UpsertReportRequest:
       type: object
       additionalProperties: false

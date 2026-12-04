@@ -35,6 +35,11 @@ import {
 } from './routes/adminNotifications';
 import { listAdminAuditLogs } from './routes/adminAudit';
 import { loginLocalAdmin } from './routes/localAdmin';
+import {
+  getStudentNotificationPrefs,
+  runFillReminder,
+  updateStudentNotificationPrefs,
+} from './routes/notificationPrefs';
 import { assertProductionSupabaseConfig, isLocalMode } from './local/bootstrap';
 
 const apiPath = (request: Request): string => {
@@ -66,6 +71,12 @@ export const route = async (request: Request): Promise<Response> => {
     }
     if (path === '/student/password' && method === 'PUT') {
       return await updateStudentPassword(request);
+    }
+    if (path === '/student/notification-prefs' && method === 'GET') {
+      return await getStudentNotificationPrefs(request, id);
+    }
+    if (path === '/student/notification-prefs' && method === 'PUT') {
+      return await updateStudentNotificationPrefs(request, id);
     }
     if (path === '/students' && method === 'GET') {
       return await listVisibleStudents(request, id);
@@ -99,6 +110,9 @@ export const route = async (request: Request): Promise<Response> => {
     }
     if (path === '/admin/notification-runs' && method === 'GET') {
       return await listNotificationRuns(request, id);
+    }
+    if (path === '/admin/fill-reminder/run' && method === 'POST') {
+      return await runFillReminder(request, id);
     }
 
     const adminStudentMatch = path.match(/^\/admin\/students\/([^/]+)$/);

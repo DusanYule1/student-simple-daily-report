@@ -81,6 +81,24 @@ export const getLocalClient = (): LocalSupabaseClient =>
 
 export const ensureLocalDatabase = async (): Promise<void> => {
   const database = getLocalDb();
+  // 旧版本本地库补齐新列（先于 schema.sql，否则新索引会因缺列建不起来）
+  const tableExists = (name: string): boolean => (database.prepare(
+    "select count(*) as total from sqlite_master where type = 'table' and name = ?",
+  ).get(name) as { total: number }).total > 0;
+  if (tableExists('students')) {
+    const columns = database.prepare('pragma table_info(students)')
+      .all() as Array<{ name: string }>;
+    if (!columns.some((column) => column.name === 'fill_reminder_enabled')) {
+      database.exec('alter table students add column fill_reminder_enabled integer not null default 0');
+    }
+  }
+  if (tableExists('notification_runs')) {
+    const columns = database.prepare('pragma table_info(notification_runs)')
+      .all() as Array<{ name: string }>;
+    if (!columns.some((column) => column.name === 'kind')) {
+      database.exec("alter table notification_runs add column kind text not null default 'daily_report'");
+    }
+  }
   database.exec(readFileSync(join(__dirname, './schema.sql'), 'utf8'));
 
   const adminCount = database.prepare(

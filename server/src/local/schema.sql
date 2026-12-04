@@ -8,6 +8,7 @@ create table if not exists students (
   email text,
   status text not null default 'active' check (status in ('active', 'disabled')),
   missing_report_exempt integer not null default 0,
+  fill_reminder_enabled integer not null default 0,
   must_change_password integer not null default 1,
   last_login_at text,
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -86,6 +87,7 @@ create table if not exists notification_recipients (
 create table if not exists notification_runs (
   id text primary key,
   report_date text not null,
+  kind text not null default 'daily_report',
   status text not null default 'pending' check (status in ('pending', 'running', 'succeeded', 'failed')),
   attempt_count integer not null default 1 check (attempt_count > 0),
   recipient_count integer not null default 0 check (recipient_count >= 0),
@@ -94,7 +96,9 @@ create table if not exists notification_runs (
   finished_at text,
   created_at text not null default (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
-create unique index if not exists uq_notification_runs_running_date
-  on notification_runs (report_date) where status = 'running';
+-- kind 列区分日报/填写提醒；同一日期两种邮件的 running 锁互不阻塞
+drop index if exists uq_notification_runs_running_date;
+create unique index if not exists uq_notification_runs_running_kind_date
+  on notification_runs (report_date, kind) where status = 'running';
 create index if not exists idx_notification_runs_date_created
   on notification_runs (report_date, created_at desc);

@@ -6,24 +6,29 @@ import {
   writeMailPreview,
 } from './smtpSender';
 
-const deliverMail = async (
+// kind 影响：本地预览的文件名（<kind>-<日期>.html）与 Resend 幂等键，默认日报。
+const previewFilePrefix = (kind: string): string =>
+  kind === 'daily_report' ? '' : `${kind}-`;
+
+export const deliverMail = async (
   recipients: string[],
   subject: string,
   html: string,
   reportDate: string,
+  kind: string = 'daily_report',
 ): Promise<void> => {
   const channel = resolveMailChannel();
   if (channel === 'smtp') {
     await sendViaSmtp(recipients, subject, html);
-    console.log(`[smtp-mail] 已通过 SMTP 发送 ${recipients.length} 封日报邮件`);
+    console.log(`[smtp-mail] 已通过 SMTP 发送 ${recipients.length} 封邮件`);
     return;
   }
   if (channel === 'resend') {
-    await sendResendBatch(recipients, subject, html, reportDate);
+    await sendResendBatch(recipients, subject, html, reportDate, kind);
     return;
   }
   if (channel === 'local-preview') {
-    writeMailPreview(reportDate, recipients, subject, html);
+    writeMailPreview(reportDate, recipients, subject, html, previewFilePrefix(kind));
     return;
   }
   throw new Error('未配置邮件发送渠道（RESEND_API_KEY 或 SMTP_*）');
@@ -34,6 +39,7 @@ const sendResendBatch = async (
   subject: string,
   html: string,
   reportDate: string,
+  kind: string = 'daily_report',
 ): Promise<void> => {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;
@@ -53,7 +59,7 @@ const sendResendBatch = async (
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'Idempotency-Key': `daily-report-${reportDate}-${batchNumber}`,
+        'Idempotency-Key': `daily-report-${kind}-${reportDate}-${batchNumber}`,
       },
       body: JSON.stringify(batch),
     });

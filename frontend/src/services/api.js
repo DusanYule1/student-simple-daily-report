@@ -20,6 +20,11 @@ export const changePassword = (currentPassword, newPassword) =>
     new_password: newPassword,
   });
 
+export const getNotificationPrefs = () => api.get('/student/notification-prefs');
+
+export const updateNotificationPrefs = (fillReminderEnabled) =>
+  api.put('/student/notification-prefs', { fill_reminder_enabled: fillReminderEnabled });
+
 export const getMonthlyBoard = (month, query = '') =>
   api.get('/board/monthly', { params: { month, q: query || undefined } });
 
