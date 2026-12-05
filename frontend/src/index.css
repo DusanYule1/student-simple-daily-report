@@ -27,11 +27,16 @@
 html {
   height: 100%;
   overflow-x: hidden;
+  /* clip（硬裁剪）: 防止 WebKit 把超宽内容算进布局视口——
+     hidden 在 iOS 上会被无视，导致视口被看板横向内容撑宽（真机弹窗偏右的根因） */
+  overflow-x: clip;
 }
 
 body {
   min-height: 100%;
+  margin: 0;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 #root {
@@ -304,7 +309,27 @@ thead th {
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-inline: contain;
+  /* 隔离内部内容对祖先溢出计算的影响（真机布局视口不再被看板撑宽） */
+  contain: paint;
   padding: 2px 2px 10px;
+}
+/* 内容可横向滚动时右缘渐隐：遮罩固定在容器边缘（非 mask），不干扰 sticky 滚动 */
+.board-frame { position: relative; }
+.board-frame.is-pannable::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 10px;
+  right: 2px;
+  width: 34px;
+  pointer-events: none;
+  border-radius: 0 12px 12px 0;
+  background: linear-gradient(
+    to right,
+    rgba(248, 250, 252, 0),
+    rgba(248, 250, 252, .55) 60%,
+    rgba(248, 250, 252, .95) 100%
+  );
 }
 .activity-card-list {
   display: grid;
@@ -327,7 +352,19 @@ thead th {
   color: var(--color-text-secondary);
   font-size: 9px;
 }
-.activity-table-header__name { font-size: 12px; }
+/* 表头"学生"标签与下方 sticky 姓名列对齐钉住：日期横向滑动时保持可读，
+   白底 + 左右负 margin 补偿盖住滑动经过的日期数字 */
+.activity-table-header__name {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-surface);
+  margin-left: -8px;
+  padding-left: 8px;
+  margin-right: -12px;
+  padding-right: 12px;
+  font-size: 12px;
+}
 .activity-table-header__days,
 .activity-row__days {
   display: grid;
@@ -344,7 +381,15 @@ thead th {
   border-radius: var(--radius-md);
   padding: 6px 8px;
 }
-.activity-row__student { position: sticky; left: 0; z-index: 1; background: var(--color-surface); }
+.activity-row__student {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--color-surface);
+  /* 白底向左多铺 8px 盖住行卡左内边距：滑动时名字区左侧不贴边 */
+  margin-left: -8px;
+  padding-left: 8px;
+}
 .activity-card__student { background: none; border: 0; padding: 0; color: var(--color-primary); font: inherit; font-weight: 700; cursor: pointer; }
 .activity-day { width: var(--activity-cell-size); height: var(--activity-cell-size); padding: 0; border-radius: 2px; border: 1px solid rgba(15,23,42,.12); }
 .activity-day:disabled { opacity: 1; cursor: default; }
@@ -382,11 +427,11 @@ thead th {
 .evaluation-option { padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); font-weight: 600; }
 .evaluation-option input { margin-right: 6px; }
 .pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-.report-detail { max-width: min(92vw, 680px); max-height: 85vh; overflow-y: auto; }
+.report-detail { max-width: min(92vw, 680px); max-height: 85vh; overflow-y: auto; overflow-x: hidden; }
 
 @media (max-width: 640px) {
   .modalContent { padding: var(--space-3); }
-  .report-detail { padding: var(--space-4); }
+  .report-detail { padding: var(--space-3); }
 }
 .success-popup {
   position: fixed;
@@ -729,7 +774,7 @@ textarea {
   background: #f8fbff;
 }
 .activity-day:not(:disabled) { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
-/* 悬停放大时抬到姓名列（sticky z:1）与今日标记（z:1）之上，避免被压住 */
+/* 悬停放大时抬到姓名列（sticky z:2）与今日标记（z:1）之上，避免被压住 */
 .activity-day:not(:disabled):hover {
   transform: scale(1.22);
   box-shadow: 0 2px 8px rgba(15, 23, 42, .16);

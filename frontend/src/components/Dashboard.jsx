@@ -101,6 +101,8 @@ function Dashboard() {
   const [reminderEmail, setReminderEmail] = useState(true);
   const [reminderBusy, setReminderBusy] = useState(false);
   const boardRequestId = useRef(0);
+  const boardRef = useRef(null);
+  const [boardScrollable, setBoardScrollable] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -159,6 +161,16 @@ function Dashboard() {
     const indexed = buildSearchIndex(board);
     return filterStudents(indexed, query);
   }, [board, query]);
+
+  // 看板内容宽于容器时右缘做渐隐，提示"可横向滚动"（手机上 31 天格子必然溢出）
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return undefined;
+    const check = () => setBoardScrollable(el.scrollWidth > el.clientWidth + 1);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [loading, board, query]);
 
   const loadBoard = useCallback(async ({ force = false } = {}) => {
     const requestId = ++boardRequestId.current;
@@ -343,31 +355,33 @@ function Dashboard() {
           {loading ? (
             <p className="text-muted">正在加载看板...</p>
           ) : (
-            <div className="activity-board-scroll">
-              <div className="activity-card-list">
-                {!!visibleBoard.length && (
-                  <div
-                    className="activity-table-header"
-                    style={{ '--activity-days': monthDays.length }}
-                    aria-hidden="true"
-                  >
-                    <span className="activity-table-header__name">学生</span>
-                    <div className="activity-table-header__days">
-                      {monthDays.map((day) => (
-                        <span key={day}>{day % 5 === 1 ? day : ''}</span>
-                      ))}
+            <div className={`board-frame${boardScrollable ? ' is-pannable' : ''}`}>
+              <div className="activity-board-scroll" ref={boardRef}>
+                <div className="activity-card-list">
+                  {!!visibleBoard.length && (
+                    <div
+                      className="activity-table-header"
+                      style={{ '--activity-days': monthDays.length }}
+                      aria-hidden="true"
+                    >
+                      <span className="activity-table-header__name">学生</span>
+                      <div className="activity-table-header__days">
+                        {monthDays.map((day) => (
+                          <span key={day}>{day % 5 === 1 ? day : ''}</span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-                {visibleBoard.map((item) => (
-                  <MonthActivityCalendar
-                    key={item.student.id}
-                    student={item.student}
-                    activities={item.activities}
-                    onDayClick={(activity) => handleDayClick(item.student, activity)}
-                  />
-                ))}
-                {!visibleBoard.length && <p className="text-muted">没有匹配的学生。</p>}
+                  )}
+                  {visibleBoard.map((item) => (
+                    <MonthActivityCalendar
+                      key={item.student.id}
+                      student={item.student}
+                      activities={item.activities}
+                      onDayClick={(activity) => handleDayClick(item.student, activity)}
+                    />
+                  ))}
+                  {!visibleBoard.length && <p className="text-muted">没有匹配的学生。</p>}
+                </div>
               </div>
             </div>
           )}
