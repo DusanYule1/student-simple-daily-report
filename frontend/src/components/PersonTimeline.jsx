@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import ContributionHeatmap from './ContributionHeatmap';
 import ReportSections from './ReportSections';
@@ -343,7 +344,7 @@ function PersonTimeline() {
         />
       )}
 
-      {themeEditorOpen && (
+      {themeEditorOpen && createPortal(
         <div className="modalOverlay" onClick={() => setThemeEditorOpen(false)}>
           <div
             className="modalContent reminder-preview-modal theme-editor-modal"
@@ -432,7 +433,8 @@ function PersonTimeline() {
               />
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </main>
   );

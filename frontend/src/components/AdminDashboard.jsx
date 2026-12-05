@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   createAdminStudent,
@@ -257,7 +258,7 @@ export default function AdminDashboard() {
           </tr>)}</tbody></table></div>
       </section>
 
-      {reminderPreview && (
+      {reminderPreview && createPortal(
         <div className="modalOverlay" onClick={() => setReminderPreview(null)}>
           <div
             className="modalContent reminder-preview-modal"
@@ -275,7 +276,8 @@ export default function AdminDashboard() {
               srcDoc={reminderPreview.html}
             />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </main>
   );

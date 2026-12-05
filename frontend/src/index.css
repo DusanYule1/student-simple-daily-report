@@ -195,7 +195,7 @@ code {
 
 /* Modal */
 .modalOverlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 1000; animation: fadeIn .2s ease; }
-.modalContent { background: #fff; padding: var(--space-5); border-radius: var(--radius-md); max-width: 500px; width: calc(100% - 2*var(--space-4)); box-shadow: var(--shadow-md); position: relative; animation: slideUp .2s ease; }
+.modalContent { background: #fff; padding: var(--space-5); border-radius: var(--radius-md); max-width: min(500px, 92vw); width: calc(100% - 2*var(--space-4)); box-shadow: var(--shadow-md); position: relative; animation: slideUp .2s ease; }
 .modalHeader { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
 .modalClose { position: absolute; top: var(--space-3); right: var(--space-3); background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--color-text-secondary); }
 .reminder-preview-modal { max-width: 640px; width: min(92vw, 640px); }
@@ -382,7 +382,12 @@ thead th {
 .evaluation-option { padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--color-border); font-weight: 600; }
 .evaluation-option input { margin-right: 6px; }
 .pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-.report-detail { max-width: 680px; max-height: 85vh; overflow-y: auto; }
+.report-detail { max-width: min(92vw, 680px); max-height: 85vh; overflow-y: auto; }
+
+@media (max-width: 640px) {
+  .modalContent { padding: var(--space-3); }
+  .report-detail { padding: var(--space-4); }
+}
 .success-popup {
   position: fixed;
   inset: 50% auto auto 50%;

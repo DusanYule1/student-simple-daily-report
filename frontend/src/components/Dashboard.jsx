@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import ReportSections from './ReportSections';
 import { buildSearchIndex, filterStudents } from '../services/pinyinSearch';
@@ -426,25 +427,28 @@ function Dashboard() {
         </section>
       )}
 
-      {saveSuccess && (
+      {/* 弹窗用 Portal 挂到 body：fixed 定位以视口为基准，不受任何祖先容器影响 */}
+      {saveSuccess && createPortal(
         <div className="success-popup" role="status" aria-live="polite">
           <div className="success-popup__icon">✓</div>
           <strong>保存成功</strong>
           <span>即将返回月度看板…</span>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {detailLoading && (
+      {detailLoading && createPortal(
         <div className="modalOverlay" role="status" aria-live="polite">
           <div className="detail-loading">
             <span className="detail-loading__spinner" aria-hidden="true" />
             <strong>正在加载日报详情</strong>
             <span>请稍候…</span>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {detail && (
+      {detail && createPortal(
         <div className="modalOverlay" onClick={() => setDetail(null)}>
           <article className="modalContent report-detail" onClick={(event) => event.stopPropagation()}>
             <button className="modalClose" onClick={() => setDetail(null)} aria-label="关闭">×</button>
@@ -454,7 +458,8 @@ function Dashboard() {
             }</p>
             <ReportSections report={detail} />
           </article>
-        </div>
+        </div>,
+        document.body,
       )}
     </main>
   );
