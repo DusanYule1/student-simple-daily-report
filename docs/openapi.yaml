@@ -297,7 +297,7 @@ paths:
         - $ref: '#/components/parameters/StudentId'
       responses:
         '200':
-          description: 该生的自定义背景与卡片透明度
+          description: 该生的自定义背景；card_opacity 恒为 null（透明度是查看者本人的阅读偏好，见 /student/theme）
           content:
             application/json:
               schema:

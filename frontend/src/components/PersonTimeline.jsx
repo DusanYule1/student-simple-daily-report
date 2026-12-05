@@ -6,6 +6,7 @@ import ReportSections from './ReportSections';
 import {
   getStudentFirstReportDate,
   getStudentReportRange,
+  getStudentTheme,
   getStudentThemeById,
   getSession,
   updateStudentTheme,
@@ -134,7 +135,9 @@ function PersonTimeline() {
     };
   }, [navigate]);
 
-  // 详情数据到达后，再以轻量接口并行拉取该生的展示主题（失败静默保持默认）
+  // 详情数据到达后并行拉两路轻量数据（失败均静默保持默认）：
+  // ① 背景取页面主人的定制（展示属性，所有人可见）；
+  // ② 卡片透明度取查看者本人的阅读偏好（null 兜底 94），对自己浏览的每个展示页生效。
   useEffect(() => {
     if (!data) return;
     let active = true;
@@ -142,7 +145,12 @@ function PersonTimeline() {
       .then(({ data: theme }) => {
         if (!active) return;
         setThemeHtml(theme.data.html || null);
-        setCardAlpha(typeof theme.data.card_opacity === 'number' ? theme.data.card_opacity : 94);
+      })
+      .catch(() => {});
+    getStudentTheme()
+      .then(({ data: mine }) => {
+        if (!active) return;
+        setCardAlpha(typeof mine.data.card_opacity === 'number' ? mine.data.card_opacity : 94);
       })
       .catch(() => {});
     return () => {
@@ -199,19 +207,47 @@ function PersonTimeline() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // 指针坐标转发：沙箱脚本拿不到父页面鼠标事件，监听 message 协议即可做交互背景
+  // 指针坐标转发：沙箱脚本拿不到父页面鼠标事件，监听 message 协议即可做交互背景。
+  // 协议：{ type:'theme-pointer', x, y } 即时转发移动；鼠标停住时以 100ms 心跳重发同一
+  // 坐标，让 HTML 里的"250ms 无消息清线"不误伤静止场景；inside:false 表示鼠标已离开。
   useEffect(() => {
-    const forwardPointer = (event) => {
+    if (!themeHtml) return undefined;
+    let lastX = -1;
+    let lastY = -1;
+    let sendPointer = (x, y, inside) => {
       const frame = themeFrameRef.current;
       if (!frame?.contentWindow) return;
-      frame.contentWindow.postMessage({
-        type: 'theme-pointer',
-        x: event.clientX,
-        y: event.clientY,
-      }, '*');
+      frame.contentWindow.postMessage(
+        { type: 'theme-pointer', x, y, ...(inside === false ? { inside: false } : {}) },
+        '*',
+      );
+    };
+    const forwardPointer = (event) => {
+      lastX = event.clientX;
+      lastY = event.clientY;
+      sendPointer(lastX, lastY);
+    };
+    // 心跳：仅当鼠标已在页面上出现过（lastX >= 0）、移动事件停止时保持坐标流
+    const heartbeat = setInterval(() => {
+      if (lastX >= 0) sendPointer(lastX, lastY);
+    }, 100);
+    const onLeave = () => {
+      if (lastX >= 0) {
+        sendPointer(lastX, lastY, false);
+        lastX = -1; // 心跳停摆，避免向沙箱持续重发过期坐标
+      }
     };
     window.addEventListener('pointermove', forwardPointer, { passive: true });
-    return () => window.removeEventListener('pointermove', forwardPointer);
+    window.addEventListener('pointerleave', onLeave);
+    window.addEventListener('blur', onLeave);
+    document.addEventListener('mouseleave', onLeave);
+    return () => {
+      clearInterval(heartbeat);
+      window.removeEventListener('pointermove', forwardPointer);
+      window.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('blur', onLeave);
+      document.removeEventListener('mouseleave', onLeave);
+    };
   }, [themeHtml]);
 
   const scrollToTop = () => {
@@ -357,7 +393,7 @@ function PersonTimeline() {
             >×</button>
             <h3>自定义背景（完整 HTML · 支持脚本动画）</h3>
             <label className="theme-opacity-row">
-              <span>卡片白底不透明度（<strong>{draftCardAlpha}%</strong>，页面即时预览）</span>
+              <span>卡片白底不透明度（<strong>{draftCardAlpha}%</strong>，页面即时预览）——这是<strong>你个人的阅读偏好</strong>：你查看任何人的展示页（包括其他同学）时都用这个值；别人看你的页面时用的是他们自己的设置</span>
               <input
                 type="range"
                 min="30"
@@ -377,19 +413,22 @@ function PersonTimeline() {
                   >内容由本人负责</strong>。</li>
                 <li>背景层<strong>收不到任何鼠标事件</strong>（pointer-events:none），请勿依赖
                   mousemove / pointermove。</li>
-                <li><strong>鼠标交互协议</strong>：父页面持续把鼠标坐标以 message 转发给背景：</li>
+                <li><strong>鼠标交互协议</strong>：父页面把鼠标坐标以 message 转发给背景（鼠标静止时仍会持续收到 100ms 心跳，只有鼠标离开页面才停）；<code>x/y</code> 为页面视口坐标（与背景 1:1 对齐），<code>inside:false</code> 表示鼠标已离开页面、应清除连线。</li>
               </ul>
               <pre className="theme-hint-code">{`window.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'theme-pointer') {
-    // event.data.x / event.data.y 为页面视口坐标（与背景 1:1 对齐）
+    if (event.data.inside === false) {
+      pointer = null;            // 鼠标离开页面，清除连线
+      return;
+    }
     pointer = { x: event.data.x, y: event.data.y };
-    // 鼠标停下/移出后不再有消息，建议 250ms 无消息即清除连线
-    clearTimeout(pointerTimer);
-    pointerTimer = setTimeout(() => { pointer = null; }, 250);
+    // 鼠标静止时父页面会持续心跳，无需自判超时；
+    // 若想兼容无心跳场景，可保留 250ms 无消息清除连线。
   }
 });`}</pre>
               <ul>
-                <li>仅作用于自己的个人展示页；他人浏览此页会看到同款背景。</li>
+                <li>背景仅作用于<strong>自己的个人展示页</strong>，他人浏览你的页面会看到同款背景。</li>
+                <li>卡片不透明度是<strong>查看者本人的设置</strong>：改它影响的是你看到的每一张展示页卡片，不影响别人。</li>
                 <li>「恢复默认」会清空自定义内容，回到系统默认背景。</li>
               </ul>
             </details>

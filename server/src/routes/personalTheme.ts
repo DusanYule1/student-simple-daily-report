@@ -70,6 +70,8 @@ export const updateStudentTheme = async (
 
 // 展示页主题（查看者视角）：任何登录的学生查看他人详情页时读取该生的定制。
 // 与主报表接口分离、轻量返回，背景延迟加载不拖慢首屏。
+// 卡片透明度是"查看者本人的阅读偏好"，对任何页面都按查看者自己的设置渲染
+//（前端自行走 /student/theme 取），因此这里绝不外泄页面主人的透明度，恒为 null。
 export const getStudentThemeForViewer = async (
   request: Request,
   id: string,
@@ -78,11 +80,15 @@ export const getStudentThemeForViewer = async (
   await authenticateViewer(request);
   const { data, error } = await getDb()
     .from('students')
-    .select('personal_html, personal_card_opacity')
+    .select('personal_html')
     .eq('id', studentId)
     .eq('status', 'active')
     .maybeSingle();
   if (error) throw error;
   if (!data) throw notFound('学生不存在或未启用');
-  return json(themePayload(data), id);
+  return json({
+    html: (typeof data.personal_html === 'string' && data.personal_html.trim()) ? data.personal_html : null,
+    card_opacity: null,
+    default_card_opacity: DEFAULT_CARD_OPACITY,
+  }, id);
 };
